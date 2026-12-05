@@ -420,7 +420,7 @@ function openEventModal(event) {
             ? [event.time, event.place].filter(Boolean).join(' · ')
             : 'Место и время уточняются организаторами';
     document.getElementById('modalDescription').textContent =
-        event.desc || 'Официально отмечаемая медицинская дата. Информацию о мероприятиях штаба Здоровье ДГТУ публикуют волонтёры.';
+        event.desc || 'Официально отмечаемая медицинская дата. Информацию о мероприятиях штаба Здоровья ДГТУ публикуют волонтёры.';
 
     const tag = document.getElementById('modalTag');
     tag.className = 'modal-tag';
