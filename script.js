@@ -36,8 +36,28 @@ function loadUserEvents() {
 }
 
 function saveUserEvents(events) {
-    localStorage.setItem(USER_EVENTS_KEY, JSON.stringify(events));
+    try {
+        localStorage.setItem(USER_EVENTS_KEY, JSON.stringify(events));
+        updateSaveStatus();
+    } catch (e) {
+        console.warn('Не удалось сохранить в localStorage', e);
+    }
 }
+
+function updateSaveStatus() {
+    const el = document.getElementById('saveStatus');
+    if (!el) return;
+    const d = new Date();
+    const time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    el.textContent = 'Сохранено в ' + time;
+}
+
+// Дополнительная страховка: при закрытии / перезагрузке / уходе вкладки в фон
+window.addEventListener('pagehide', () => saveUserEvents(userEvents));
+window.addEventListener('beforeunload', () => saveUserEvents(userEvents));
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveUserEvents(userEvents);
+});
 
 let userEvents = loadUserEvents();
 let allEvents = EVENTS.concat(userEvents);
@@ -71,6 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCalendar();
     loadTheme();
     setupNav();
+    updateSaveStatus();
 });
 
 function openAddModal(year, month, day) {
