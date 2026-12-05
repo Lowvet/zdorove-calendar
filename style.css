@@ -503,6 +503,15 @@ img {
     font-weight: 500;
 }
 
+.token-steps {
+    margin: 12px 0 20px;
+    padding-left: 20px;
+    list-style: decimal;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+    line-height: 1.9;
+}
+
 /* =====================================================================
    Список мероприятий месяца
    ===================================================================== */

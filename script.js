@@ -52,11 +52,32 @@ const addDesc = document.getElementById('addDesc');
 const githubModal = document.getElementById('githubModal');
 const githubText = document.getElementById('githubText');
 
+const GITHUB_REPO = 'Lowvet/zdorove-calendar';
+const GITHUB_FILE = 'events.json';
+const TOKEN_KEY = 'zdorove_github_token';
+
+function getGithubToken() {
+    try {
+        return localStorage.getItem(TOKEN_KEY) || '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function updateSaveStatus() {
+    const el = document.getElementById('saveStatus');
+    if (!el) return;
+    el.textContent = getGithubToken()
+        ? 'Автопубликация включена — новые мероприятия сразу видны всем'
+        : 'Все мероприятия хранятся в events.json и видны всем по этой ссылке';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     loadEvents().finally(() => {
         renderCalendar();
         loadTheme();
         setupNav();
+        updateSaveStatus();
     });
 });
 
@@ -113,10 +134,106 @@ document.getElementById('addSubmit').addEventListener('click', () => {
         desc: addDesc.value.trim(),
         type: 'custom'
     };
-    githubText.value = JSON.stringify(ev, null, 2);
     closeAddModal();
-    githubModal.classList.add('open');
+
+    if (getGithubToken()) {
+        publishToGithub(ev);
+    } else {
+        githubText.value = JSON.stringify(ev, null, 2);
+        githubModal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+});
+
+/* ---------- Автоматическая публикация через GitHub API ---------- */
+
+function utf8ToBase64(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+}
+
+async function publishToGithub(ev) {
+    const token = getGithubToken();
+    const api = 'https://api.github.com/repos/' + GITHUB_REPO + '/contents/' + GITHUB_FILE;
+    const headers = {
+        'Authorization': 'Bearer ' + token,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+    };
+
+    showToast('Публикуем мероприятие...');
+
+    try {
+        const current = await fetch(api, { headers: headers, cache: 'no-store' });
+        if (!current.ok) throw new Error('Не удалось прочитать events.json: ' + current.status);
+        const file = await current.json();
+
+        const events = JSON.parse(new TextDecoder().decode(
+            Uint8Array.from(atob(file.content), c => c.charCodeAt(0))
+        ));
+        if (!Array.isArray(events)) throw new Error('Неверный формат events.json');
+
+        events.push(ev);
+        const content = utf8ToBase64(JSON.stringify(events, null, 2) + '\n');
+
+        const resp = await fetch(api, {
+            method: 'PUT',
+            headers: headers,
+            body: JSON.stringify({
+                message: 'Add event: ' + ev.title,
+                content: content,
+                sha: file.sha
+            })
+        });
+
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error((err.message || 'Ошибка GitHub API') + ' (' + resp.status + ')');
+        }
+
+        await loadEvents();
+        selectedDate = null;
+        renderCalendar();
+        document.getElementById('events').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast('Мероприятие опубликовано — теперь его видят все');
+    } catch (e) {
+        console.warn('Автопубликация не удалась:', e);
+        githubText.value = JSON.stringify(ev, null, 2);
+        githubModal.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        showToast('Не удалось опубликовать автоматически — проверьте токен');
+    }
+}
+
+/* ---------- Настройка токена ---------- */
+
+const tokenModal = document.getElementById('tokenModal');
+document.getElementById('tokenSettings').addEventListener('click', () => {
+    document.getElementById('githubToken').value = getGithubToken();
+    tokenModal.classList.add('open');
     document.body.style.overflow = 'hidden';
+});
+
+function closeTokenModal() {
+    tokenModal.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('tokenModalClose').addEventListener('click', closeTokenModal);
+document.getElementById('tokenCancel').addEventListener('click', closeTokenModal);
+tokenModal.addEventListener('click', (e) => { if (e.target === tokenModal) closeTokenModal(); });
+
+document.getElementById('tokenSave').addEventListener('click', () => {
+    const token = document.getElementById('githubToken').value.trim();
+    try {
+        if (token) localStorage.setItem(TOKEN_KEY, token);
+        else localStorage.removeItem(TOKEN_KEY);
+    } catch (e) {
+        showToast('Браузер запретил сохранение токена');
+        return;
+    }
+    closeTokenModal();
+    updateSaveStatus();
+    showToast(token ? 'Токен сохранён — автопубликация включена' : 'Токен удалён');
 });
 
 function closeGithubModal() {
@@ -346,7 +463,7 @@ modalClose.addEventListener('click', closeModal);
 btnModalClose.addEventListener('click', closeModal);
 modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeModal(); closeAddModal(); closeGithubModal(); }
+    if (e.key === 'Escape') { closeModal(); closeAddModal(); closeGithubModal(); closeTokenModal(); }
 });
 
 btnAddCalendar.addEventListener('click', () => {

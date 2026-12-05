@@ -81,7 +81,8 @@
                     <div id="events" class="events-anchor"></div>
                     <h3 class="events-title" id="eventsTitle">Мероприятия декабря</h3>
                     <div class="save-controls">
-                        <span class="save-status">Все мероприятия хранятся в events.json и видны всем по этой ссылке. Нажмите на день календаря, чтобы подготовить новое мероприятие.</span>
+                        <button class="btn-save" id="tokenSettings">Настроить GitHub</button>
+                        <span class="save-status" id="saveStatus">Все мероприятия хранятся в events.json и видны всем по этой ссылке.</span>
                     </div>
                     <div class="events-items" id="eventsItems">
                         <!-- События генерируются JS -->
@@ -152,6 +153,32 @@
             <div class="modal-footer">
                 <button class="btn-calendar-add" id="addSubmit">Добавить</button>
                 <button class="btn-modal-close" id="addCancel">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Окно настройки GitHub токена -->
+    <div class="modal-overlay" id="tokenModal">
+        <div class="modal">
+            <button class="modal-close" id="tokenModalClose">&times;</button>
+            <div class="modal-header">
+                <span class="modal-tag">Автоматическая публикация</span>
+                <h2 class="modal-title">GitHub токен</h2>
+            </div>
+            <div class="modal-body">
+                <p>Чтобы новые мероприятия публиковались автоматически, создайте <b>fine-grained personal access token</b>:</p>
+                <ol class="token-steps">
+                    <li>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</li>
+                    <li>Generate new token → Repository access: <b>Lowvet/zdorove-calendar</b></li>
+                    <li>Permissions → <b>Contents: Read and write</b></li>
+                    <li>Скопируйте токен и вставьте сюда ↓</li>
+                </ol>
+                <label class="form-label" for="githubToken">Токен (сохраняется только в вашем браузере):</label>
+                <input class="form-input" id="githubToken" type="password" placeholder="github_pat_...">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-calendar-add" id="tokenSave">Сохранить</button>
+                <button class="btn-modal-close" id="tokenCancel">Отмена</button>
             </div>
         </div>
     </div>
