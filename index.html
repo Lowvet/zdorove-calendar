@@ -81,10 +81,7 @@
                     <div id="events" class="events-anchor"></div>
                     <h3 class="events-title" id="eventsTitle">Мероприятия декабря</h3>
                     <div class="save-controls">
-                        <button class="btn-save" id="exportEvents">Экспорт моих мероприятий</button>
-                        <button class="btn-save" id="importEvents">Импорт</button>
-                        <input type="file" id="importFile" accept="application/json,.json" hidden>
-                        <span class="save-status" id="saveStatus"></span>
+                        <span class="save-status">Все мероприятия хранятся в events.json и видны всем по этой ссылке. Нажмите на день календаря, чтобы подготовить новое мероприятие.</span>
                     </div>
                     <div class="events-items" id="eventsItems">
                         <!-- События генерируются JS -->
@@ -155,6 +152,26 @@
             <div class="modal-footer">
                 <button class="btn-calendar-add" id="addSubmit">Добавить</button>
                 <button class="btn-modal-close" id="addCancel">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Окно с записью для GitHub -->
+    <div class="modal-overlay" id="githubModal">
+        <div class="modal">
+            <button class="modal-close" id="githubModalClose">&times;</button>
+            <div class="modal-header">
+                <span class="modal-tag">Для всех участников</span>
+                <h2 class="modal-title">Добавьте запись в events.json</h2>
+            </div>
+            <div class="modal-body">
+                <p>Чтобы мероприятие увидели все, откройте файл <b>events.json</b> в репозитории <b>Lowvet/zdorove-calendar</b> на GitHub, нажмите «Edit», вставьте запись перед последней <b>]</b> и нажмите «Commit changes». Через минуту событие появится у всех.</p>
+                <label class="form-label" for="githubText">Запись для вставки:</label>
+                <textarea class="form-input" id="githubText" rows="9" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-calendar-add" id="githubCopy">Скопировать запись</button>
+                <button class="btn-modal-close" id="githubCancel">Закрыть</button>
             </div>
         </div>
     </div>

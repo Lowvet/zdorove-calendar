@@ -1,10 +1,10 @@
 /* =====================================================================
-   ШТАБ ЗДОРОВЬЕ ДГТУ — Календарь официальных медицинских дат
+   ШТАБ ЗДОРОВЬЕ ДГТУ — Календарь медицинских дат
+   Все события хранятся в events.json (общий файл в репозитории GitHub)
    ===================================================================== */
 
-// Только официально отмечаемые медицинские даты. Места, время и описания
-// добавляются волонтёрами штаба самостоятельно через /
-const EVENTS = [
+// Резервный список на случай, если events.json недоступен (например, открыто с диска)
+const FALLBACK_EVENTS = [
     {id: 1,  title: "Всемирный день борьбы с раком",            date: "2027-02-04", type: "lecture"},
     {id: 2,  title: "День иммунитета",                          date: "2027-03-01", type: "lecture"},
     {id: 3,  title: "Всемирный день борьбы с туберкулёзом",     date: "2027-03-24", type: "lecture"},
@@ -23,45 +23,7 @@ const EVENTS = [
     {id: 16, title: "День волонтёра (Россия)",                  date: "2027-12-05", type: "volunteer"}
 ];
 
-const USER_EVENTS_KEY = 'stab_zdorove_user_events';
-
-function loadUserEvents() {
-    try {
-        const raw = localStorage.getItem(USER_EVENTS_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-        return [];
-    }
-}
-
-function saveUserEvents(events) {
-    try {
-        localStorage.setItem(USER_EVENTS_KEY, JSON.stringify(events));
-        updateSaveStatus();
-    } catch (e) {
-        console.warn('Не удалось сохранить в localStorage', e);
-    }
-}
-
-function updateSaveStatus() {
-    const el = document.getElementById('saveStatus');
-    if (!el) return;
-    const d = new Date();
-    const time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    el.textContent = 'Сохранено в ' + time;
-}
-
-// Дополнительная страховка: при закрытии / перезагрузке / уходе вкладки в фон
-window.addEventListener('pagehide', () => saveUserEvents(userEvents));
-window.addEventListener('beforeunload', () => saveUserEvents(userEvents));
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveUserEvents(userEvents);
-});
-
-let userEvents = loadUserEvents();
-let allEvents = EVENTS.concat(userEvents);
-
+let allEvents = FALLBACK_EVENTS.slice();
 let currentDate = new Date();
 let selectedDate = null;
 
@@ -87,12 +49,31 @@ const addTime = document.getElementById('addTime');
 const addPlace = document.getElementById('addPlace');
 const addDesc = document.getElementById('addDesc');
 
+const githubModal = document.getElementById('githubModal');
+const githubText = document.getElementById('githubText');
+
 document.addEventListener('DOMContentLoaded', () => {
-    renderCalendar();
-    loadTheme();
-    setupNav();
-    updateSaveStatus();
+    loadEvents().finally(() => {
+        renderCalendar();
+        loadTheme();
+        setupNav();
+    });
 });
+
+/* ---------- Загрузка общего файла событий ---------- */
+
+async function loadEvents() {
+    try {
+        const resp = await fetch('events.json', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length) allEvents = data;
+    } catch (e) {
+        console.info('events.json недоступен, используется резервный список');
+    }
+}
+
+/* ---------- Форма добавления: генерируем запись для GitHub ---------- */
 
 function openAddModal(year, month, day) {
     const mm = String(month + 1).padStart(2, '0');
@@ -132,61 +113,28 @@ document.getElementById('addSubmit').addEventListener('click', () => {
         desc: addDesc.value.trim(),
         type: 'custom'
     };
-    userEvents.push(ev);
-    saveUserEvents(userEvents);
-    allEvents = EVENTS.concat(userEvents);
-    selectedDate = null;
+    githubText.value = JSON.stringify(ev, null, 2);
     closeAddModal();
-    renderCalendar();
-    document.getElementById('events').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    showToast('Мероприятие добавлено');
+    githubModal.classList.add('open');
+    document.body.style.overflow = 'hidden';
 });
 
-document.getElementById('exportEvents').addEventListener('click', () => {
-    if (userEvents.length === 0) {
-        showToast('Нет добавленных мероприятий для экспорта');
-        return;
-    }
-    const blob = new Blob([JSON.stringify(userEvents, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'moi_meropriyatiya.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Файл с вашими мероприятиями скачан');
+function closeGithubModal() {
+    githubModal.classList.remove('open');
+    document.body.style.overflow = '';
+}
+
+document.getElementById('githubModalClose').addEventListener('click', closeGithubModal);
+document.getElementById('githubCancel').addEventListener('click', closeGithubModal);
+githubModal.addEventListener('click', (e) => { if (e.target === githubModal) closeGithubModal(); });
+
+document.getElementById('githubCopy').addEventListener('click', () => {
+    githubText.select();
+    document.execCommand('copy');
+    showToast('Запись скопирована — вставьте её в events.json на GitHub');
 });
 
-const importFile = document.getElementById('importFile');
-document.getElementById('importEvents').addEventListener('click', () => importFile.click());
-
-importFile.addEventListener('change', () => {
-    const file = importFile.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-        try {
-            const data = JSON.parse(reader.result);
-            if (!Array.isArray(data)) throw new Error('Неверный формат');
-            data.forEach(ev => {
-                if (!ev.title || !ev.date) throw new Error('Неверные данные');
-            });
-            data.forEach(ev => {
-                ev.id = ev.id || Date.now() + Math.random();
-                ev.type = 'custom';
-            });
-            userEvents = data;
-            saveUserEvents(userEvents);
-            allEvents = EVENTS.concat(userEvents);
-            renderCalendar();
-            showToast('Импортировано мероприятий: ' + data.length);
-        } catch (e) {
-            showToast('Ошибка импорта: неверный файл');
-        }
-        importFile.value = '';
-    };
-    reader.readAsText(file);
-});
+/* ---------- Навигация ---------- */
 
 function setupNav() {
     const links = document.querySelectorAll('.nav-link');
@@ -290,27 +238,24 @@ function renderEventsForMonth(year, month) {
     eventsItems.innerHTML = '';
     eventsTitle.textContent = 'Мероприятия ' + MONTHS_GEN[month] + ' ' + year;
 
-    const official = EVENTS.filter(e => {
+    const inMonth = allEvents.filter(e => {
         const d = new Date(e.date);
         return d.getMonth() === month && d.getFullYear() === year;
     }).sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    const custom = userEvents.filter(e => {
-        const d = new Date(e.date);
-        return d.getMonth() === month && d.getFullYear() === year;
-    }).sort((a, b) => new Date(a.date) - new Date(b.date));
-
-    let monthEvents = official.concat(custom);
+    const official = inMonth.filter(e => e.type !== 'custom');
+    const custom = inMonth.filter(e => e.type === 'custom');
+    const monthEvents = official.concat(custom);
 
     if (monthEvents.length === 0) {
-        eventsItems.innerHTML = '<div class="empty-events"><p>В этом месяце официальных медицинских дат нет.</p></div>';
+        eventsItems.innerHTML = '<div class="empty-events"><p>В этом месяце медицинских дат нет.</p></div>';
         return;
     }
 
     monthEvents.forEach(event => {
         const d = new Date(event.date);
         const card = document.createElement('div');
-        card.className = 'event-card ' + event.type;
+        card.className = 'event-card ' + (event.type || 'lecture');
         card.innerHTML =
             '<div class="event-header">' +
                 '<div class="event-date-badge">' +
@@ -319,7 +264,8 @@ function renderEventsForMonth(year, month) {
                 '</div>' +
                 '<div class="event-info">' +
                     '<div class="event-title">' + event.title + '</div>' +
-                    '<span class="event-type ' + event.type + '">' + getEventTypeLabel(event.type) + '</span>' +
+                    '<span class="event-type ' + (event.type || 'lecture') + '">' +
+                        getEventTypeLabel(event.type) + '</span>' +
                     (event.time || event.place || event.desc
                         ? '<div class="event-desc">' +
                           [event.time, event.place, event.desc].filter(Boolean).join(' · ') +
@@ -343,7 +289,7 @@ function getEventTypeLabel(type) {
     return labels[type] || 'Мероприятие';
 }
 
-/* ---------- Модальное окно ---------- */
+/* ---------- Модальное окно события ---------- */
 
 function openEventModal(event) {
     const d = new Date(event.date);
@@ -365,6 +311,7 @@ function openEventModal(event) {
     if (event.type === 'aids') tag.style.background = 'rgba(124, 58, 237, 0.1)';
     if (event.type === 'lecture') tag.style.background = 'rgba(30, 58, 138, 0.1)';
     if (event.type === 'volunteer') tag.style.background = 'rgba(16, 185, 129, 0.1)';
+    if (event.type === 'custom') tag.style.background = 'rgba(124, 58, 237, 0.1)';
 
     modalOverlay.classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -375,7 +322,7 @@ function closeModal() {
     document.body.style.overflow = '';
 }
 
-/* ---------- Навигация ---------- */
+/* ---------- Навигация месяцев и прочее ---------- */
 
 prevBtn.addEventListener('click', () => {
     currentDate.setMonth(currentDate.getMonth() - 1);
@@ -399,11 +346,11 @@ modalClose.addEventListener('click', closeModal);
 btnModalClose.addEventListener('click', closeModal);
 modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeModal(); closeAddModal(); }
+    if (e.key === 'Escape') { closeModal(); closeAddModal(); closeGithubModal(); }
 });
 
 btnAddCalendar.addEventListener('click', () => {
-    showToast('Если вы планируете мероприятие — добавьте его через Telegram-бота штаба (/add)');
+    showToast('Чтобы добавить событие для всех — нажмите на день в календаре');
 });
 
 themeToggle.addEventListener('click', () => {
